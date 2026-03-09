@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Реалистичное путешествие по Великому шелковому пути от Казахстана до Норвегии">
+    <title>Silk Road: Realistic Journey</title>
+    <style>
+        /* Базовые стили */
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+        canvas { display: block; }
+        
+        /* Интерфейс статистики */
+        #ui-left {
+            position: absolute; top: 20px; left: 20px; color: #ffffff;
+            background: rgba(15, 15, 15, 0.85); padding: 15px 25px;
+            border-radius: 8px; pointer-events: none; z-index: 10;
+            border-left: 4px solid #00ffcc; box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+        }
+        .stat { font-size: 16px; margin-bottom: 5px; font-weight: 300; color: #aaa; text-transform: uppercase; letter-spacing: 1px; }
+        .stat span { color: #fff; font-weight: 700; font-size: 20px; }
+
+        /* Всплывающие уведомления о регионах */
+        #region-toast {
+            position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9); color: #ffffff; padding: 15px 40px;
+            border: 1px solid rgba(0, 255, 204, 0.3); border-radius: 50px;
+            font-size: 24px; font-weight: 600; display: none; z-index: 30;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8); white-space: nowrap;
+            letter-spacing: 2px; text-align: center; backdrop-filter: blur(5px);
+        }
+
+        /* Подсказка для ПК */
+        #pc-controls-hint {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.5); font-size: 14px; font-weight: bold;
+            letter-spacing: 2px; pointer-events: none; z-index: 10;
+            background: rgba(0,0,0,0.5); padding: 8px 16px; border-radius: 20px;
+        }
+
+        /* Мобильное управление */
+        #mobile-controls {
+            position: absolute; bottom: 40px; left: 0; width: 100%;
+            display: flex; justify-content: space-between; padding: 0 30px;
+            box-sizing: border-box; z-index: 20;
+        }
+        .controls-group { display: flex; gap: 15px; }
+        .btn {
+            width: 75px; height: 75px; background: rgba(30, 30, 30, 0.6);
+            border: 2px solid rgba(255,255,255,0.2); border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; color: white; font-size: 10px;
+            user-select: none; backdrop-filter: blur(8px); transition: all 0.1s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .btn span { font-size: 28px; margin-bottom: 2px; }
+        
+        /* Визуальный отклик при нажатии на мобильном */
+        .btn.active-touch { background: rgba(0, 255, 204, 0.4); border-color: #00ffcc; transform: scale(0.9); }
+        .btn-red.active-touch { background: rgba(255, 85, 85, 0.4); border-color: #ff5555; }
+        .btn-green.active-touch { background: rgba(85, 255, 85, 0.4); border-color: #55ff55; }
+
+        /* Адаптивность: Скрываем мобильные кнопки на ПК и подсказку на телефонах */
+        @media (min-width: 800px) {
+            #mobile-controls { display: none !important; }
+            #pc-controls-hint { display: block; }
+        }
+        @media (max-width: 799px) {
+            #mobile-controls { display: flex; }
+            #pc-controls-hint { display: none !important; }
+        }
+
+        /* Экран завершения игры */
+        #ending-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; color: #fff; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            z-index: 100; text-align: center; padding: 20px;
+        }
+        #ending-photo {
+            max-width: 85%; max-height: 50vh; border: 2px solid #444;
+            border-radius: 8px; margin-bottom: 25px; box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+            object-fit: cover;
+        }
+        .restart-btn {
+            margin-top: 30px; padding: 15px 50px; background: transparent;
+            border: 2px solid #00ffcc; color: #00ffcc; font-weight: bold;
+            cursor: pointer; border-radius: 30px; letter-spacing: 2px; transition: all 0.3s; font-size: 16px;
+        }
+        .restart-btn:hover, .restart-btn:active { background: #00ffcc; color: #000; }
+    </style>
+</head>
+<body>
+
+    <!-- Интерфейс ПК -->
+    <div id="pc-controls-hint">УПРАВЛЕНИЕ: СТРЕЛКИ или W A S D</div>
+
+    <!-- Статистика -->
+    <div id="ui-left">
+        <div class="stat">СКОРОСТЬ: <span id="speed">0</span> <small>км/ч</small></div>
+        <div class="stat">ДИСТАНЦИЯ: <span id="dist">0.0</span> <small>км</small></div>
+    </div>
+
+    <!-- Уведомления -->
+    <div id="region-toast"><span id="region-name"></span></div>
+
+    <!-- Экран победы -->
+    <div id="ending-screen">
+        <img id="ending-photo" src="1000001709.png" alt="Финальный пейзаж" onerror="this.src='https://via.placeholder.com/800x400/111/00ffcc?text=ALTA+REACHED'">
+        <h1 style="letter-spacing: 5px; font-weight: 300; margin: 10px 0; color: #00ffcc;">ПУТЬ ПРОЙДЕН</h1>
+        <p style="opacity: 0.8; font-size: 18px;">1009 км позади. Локация: Алта, Норвегия.</p>
+        <button class="restart-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>
+    </div>
+
+    <!-- Интерфейс Мобильный -->
+    <div id="mobile-controls">
+        <div class="controls-group">
+            <div class="btn" id="btn-left"><span>⇦</span>ЛЕВО</div>
+            <div class="btn" id="btn-right"><span>⇨</span>ПРАВО</div>
+        </div>
+        <div class="controls-group">
+            <div class="btn btn-red" id="btn-brake" style="color: #ff5555;"><span>⇩</span>ТОРМОЗ</div>
+            <div class="btn btn-green" id="btn-gas" style="color: #55ff55;"><span>⇧</span>ГАЗ</div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Объект для хранения состояний кнопок (универсальный для ПК и телефона)
+        const input = { up: false, down: false, left: false, right: false };
+
+        const WORLD_SCALE = 0.5; 
+        const ROAD_WIDTH = 1100;
+        const RURAL_ROAD_WIDTH = 700;
+        let distanceTravelled = 0; 
+        let laneOffset = 0;
+        let gameActive = true;
+
+        const camera = { x: 0, y: 0, smoothness: 0.08 };
+
+        const player = {
+            x: 0, y: 0, angle: -Math.PI / 2, targetAngle: -Math.PI / 2,
+            speed: 0, maxSpeed: 25, revMaxSpeed: -8, accel: 0.4, friction: 0.99,
+            turnResponse: 0.038, color: '#e67e22'
+        };
+
+        let traffic = []; let trees = []; let potholes = [];
+
+        const regions = [
+            { km: 5, name: "Западно-казахстанская область" }, { km: 35, name: "Дашогузский велаят" },
+            { km: 55.5, name: "Баку" }, { km: 129, name: "Ыгдыр" }, { km: 158, name: "Самцхе-Джавахетия" },
+            { km: 175, name: "Лесной массив" }, { km: 185, name: "Абхазия" }, { km: 245, name: "Краснодарский край" },
+            { km: 270, name: "Крым" }, { km: 340, name: "П. М. Р." }, { km: 400, name: "Ботошани" },
+            { km: 430, name: "Сатмар-берег" }, { km: 490, name: "Силезское воеводство" },
+            { km: 520, name: "Любушское воеводство" }, { km: 570, name: "Гамбург" },
+            { km: 630, name: "Оденсе" }, { km: 670, name: "Копенгаген" }, { km: 720, name: "Линчёпинг" },
+            { km: 900, name: "Хернёсанд" }, { km: 960, name: "Умео" }, { km: 1000, name: "Алта" }
+        ].map(r => ({ ...r, shown: false }));
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        // --- СИСТЕМА УПРАВЛЕНИЯ ---
+        function setupControls() {
+            // Клавиатура (ПК)
+            window.addEventListener('keydown', e => {
+                if(e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') input.up = true;
+                if(e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') input.down = true;
+                if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = true;
+                if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = true;
+            });
+            window.addEventListener('keyup', e => {
+                if(e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') input.up = false;
+                if(e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') input.down = false;
+                if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = false;
+                if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = false;
+            });
+
+            // Сенсорный экран (Мобайл)
+            const bindTouch = (id, action) => {
+                const btn = document.getElementById(id);
+                // Нажатие
+                btn.addEventListener('touchstart', e => {
+                    e.preventDefault(); // Отключаем зум и прокрутку
+                    input[action] = true;
+                    btn.classList.add('active-touch');
+                }, {passive: false});
+                
+                // Отпускание
+                const stopTouch = e => {
+                    e.preventDefault();
+                    input[action] = false;
+                    btn.classList.remove('active-touch');
+                };
+                btn.addEventListener('touchend', stopTouch);
+                btn.addEventListener('touchcancel', stopTouch);
+            };
+
+            bindTouch('btn-gas', 'up');
+            bindTouch('btn-brake', 'down');
+            bindTouch('btn-left', 'left');
+            bindTouch('btn-right', 'right');
+        }
+
+        function showRegion(name) {
+            const toast = document.getElementById('region-toast');
+            document.getElementById('region-name').textContent = name;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 3000);
+        }
+
+        function spawnEntities() {
+            const isIncoming = Math.random() < 0.5;
+            const isRuralArea = distanceTravelled >= 175 && distanceTravelled < 240;
+            const isModernArea = distanceTravelled >= 340;
+            const isBroken = distanceTravelled >= 240 && distanceTravelled < 340;
+
+            // Трафик
+            if (Math.random() < 0.05 && traffic.length < 15) {
+                const isTruck = isRuralArea && Math.random() < 0.4;
+                let laneX = isRuralArea ? (isIncoming ? -RURAL_ROAD_WIDTH/4 - 400 : -RURAL_ROAD_WIDTH/4 - 400) : (isIncoming ? -ROAD_WIDTH/4 : ROAD_WIDTH/4);
+                traffic.push({
+                    x: laneX + (Math.random()*150 - 75),
+                    y: player.y - 5000,
+                    speed: isIncoming ? 11 + Math.random()*4 : -7 - Math.random()*3,
+                    angle: isIncoming ? Math.PI/2 : -Math.PI/2,
+                    color: `hsl(${Math.random()*360}, 30%, ${isTruck ? 30 : 50}%)`,
+                    type: isTruck ? 'truck' : 'car', width: isTruck ? 90 : 55, length: isTruck ? 240 : 110
+                });
+            }
+
+            // Деревья
+            const treeThreshold = (distanceTravelled >= 175 && distanceTravelled < 240) ? 0.3 : 0.06;
+            if (Math.random() < treeThreshold && trees.length < 100) {
+                trees.push({
+                    x: (Math.random() > 0.5 ? 1 : -1) * (ROAD_WIDTH/2 + 200 + Math.random() * 2000),
+                    y: player.y - 4500, size: 80 + Math.random() * 120,
+                    type: isModernArea ? 'deciduous' : 'conifer', shade: 0.7 + Math.random() * 0.3
+                });
+            }
+
+            // Ямы
+            if (isBroken && Math.random() < 0.04 && potholes.length < 20) {
+                potholes.push({
+                    x: (Math.random() - 0.5) * 800, y: player.y - 4000,
+                    w: 60 + Math.random() * 80, h: 30 + Math.random() * 50
+                });
+            }
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            // Проверка на победу
+            if (distanceTravelled >= 1009) {
+                gameActive = false;
+                document.getElementById('ending-screen').style.display = 'flex';
+                return;
+            }
+
+            // Ускорение и торможение (используем универсальный объект input)
+            if (input.up) player.speed = Math.min(player.speed + player.accel, player.maxSpeed);
+            else if (input.down) player.speed = Math.max(player.speed - player.accel, player.revMaxSpeed);
+            else player.speed *= player.friction;
+
+            // Поворот руля
+            if (Math.abs(player.speed) > 0.4) {
+                const turnStr = (player.speed > 0 ? 1 : -1) * player.turnResponse;
+                if (input.left) player.targetAngle -= turnStr;
+                if (input.right) player.targetAngle += turnStr;
+            }
+
+            distanceTravelled += (Math.abs(player.speed) / 1100); 
+
+            player.angle += (player.targetAngle - player.angle) * 0.12;
+            player.x += Math.cos(player.angle) * player.speed;
+            player.y += Math.sin(player.angle) * player.speed;
+
+            camera.x += (player.x - camera.x) * camera.smoothness;
+            camera.y += (player.y - camera.y) * camera.smoothness;
+            laneOffset += player.speed;
+
+            // Удаление объектов, вышедших за экран
+            traffic.forEach((car, i) => { car.x += Math.cos(car.angle) * car.speed; car.y += Math.sin(car.angle) * car.speed; if (Math.abs(car.y - player.y) > 7000) traffic.splice(i, 1); });
+            trees.forEach((t, i) => { if (Math.abs(t.y - player.y) > 9000) trees.splice(i, 1); });
+            potholes.forEach((p, i) => { if (Math.abs(p.y - player.y) > 7000) potholes.splice(i, 1); });
+
+            spawnEntities();
+
+            regions.forEach(r => {
+                if (distanceTravelled >= r.km && !r.shown) { r.shown = true; showRegion(r.name); }
+            });
+
+            document.getElementById('speed').textContent = Math.round(Math.abs(player.speed) * 9.5);
+            document.getElementById('dist').textContent = distanceTravelled.toFixed(1);
+        }
+
+        function drawCar(x, y, angle, color, width, length, isPlayer = false) {
+            ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI/2);
+            // Тень
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, 5, width/1.8, length/1.8, 0, 0, Math.PI*2); ctx.fill();
+            // Кузов
+            ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(-width/2, -length/2, width, length, 8); ctx.fill();
+            ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(-width/2.2, -length/4, width/1.1, length/2);
+            // Стекла
+            ctx.fillStyle = '#111'; ctx.beginPath(); ctx.roundRect(-width/2.5, -length/3, width/1.25, length/5, 2); ctx.fill();
+            ctx.beginPath(); ctx.roundRect(-width/2.5, length/8, width/1.25, length/5, 2); ctx.fill();
+            // Огни
+            ctx.fillStyle = '#fffae6'; ctx.fillRect(-width/2.2, -length/2 + 5, width/4, 8); ctx.fillRect(width/2.2 - width/4, -length/2 + 5, width/4, 8);
+            ctx.fillStyle = isPlayer && input.down ? '#ff0000' : '#800000'; ctx.fillRect(-width/2.2, length/2 - 10, width/4, 8); ctx.fillRect(width/2.2 - width/4, length/2 - 10, width/4, 8);
+            ctx.restore();
+        }
+
+        function drawHeadlights(x, y, angle) {
+            ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+            const grad = ctx.createRadialGradient(50, 0, 10, 400, 0, 250);
+            grad.addColorStop(0, 'rgba(255, 255, 220, 0.35)'); grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(40, 0); ctx.arc(40, 0, 500, -0.4, 0.4); ctx.fill();
+            ctx.restore();
+        }
+
+        function drawRoad(yStart, yEnd) {
+            const h = yEnd - yStart;
+            const isRural = distanceTravelled >= 175 && distanceTravelled < 240;
+            const isBroken = distanceTravelled >= 240 && distanceTravelled < 340;
+            const isModern = distanceTravelled >= 340;
+            
+            let curWidth = isRural ? RURAL_ROAD_WIDTH : (isBroken ? 900 : ROAD_WIDTH);
+            let curX = isRural ? -400 - RURAL_ROAD_WIDTH/2 : (isBroken ? -450 : -ROAD_WIDTH/2);
+            
+            ctx.fillStyle = isRural ? '#4b3d2b' : (isBroken ? '#383838' : '#222');
+            ctx.fillRect(curX, yStart, curWidth, h);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.03)';
+            for(let i=0; i<15; i++) ctx.fillRect(curX + Math.random()*curWidth, yStart + Math.random()*h, 4, 4);
+
+            if (isModern) {
+                ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 12; ctx.beginPath();
+                ctx.moveTo(curX + 30, yStart); ctx.lineTo(curX + 30, yEnd);
+                ctx.moveTo(curX + curWidth - 30, yStart); ctx.lineTo(curX + curWidth - 30, yEnd); ctx.stroke();
+                ctx.setLineDash([120, 180]); ctx.lineDashOffset = -laneOffset; ctx.lineWidth = 8;
+                ctx.beginPath(); ctx.moveTo(0, yStart); ctx.lineTo(0, yEnd); ctx.stroke(); ctx.setLineDash([]);
+            } else if (!isRural && !isBroken) {
+                ctx.fillStyle = '#f1c40f'; ctx.fillRect(-6, yStart, 12, h);
+                ctx.fillStyle = 'white'; ctx.fillRect(-ROAD_WIDTH/2 + 15, yStart, 10, h); ctx.fillRect(ROAD_WIDTH/2 - 25, yStart, 10, h);
+            }
+        }
+
+        function draw() {
+            const isNight = distanceTravelled >= 175 && distanceTravelled < 240;
+            let bg = isNight ? '#020502' : (distanceTravelled < 175 && distanceTravelled > 5 ? '#bda77a' : (distanceTravelled >= 240 && distanceTravelled < 340 ? '#2c3e50' : '#1d631d'));
+            
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.save(); ctx.translate(canvas.width / 2, canvas.height * 0.7); ctx.scale(WORLD_SCALE, WORLD_SCALE); ctx.translate(-camera.x, -camera.y);
+            
+            drawRoad(player.y - 9000, player.y + 9000);
+            
+            potholes.forEach(p => {
+                const grad = ctx.createRadialGradient(p.x, p.y, 5, p.x, p.y, p.w/2);
+                grad.addColorStop(0, '#111'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = grad; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.w/2, p.h/2, 0, 0, Math.PI*2); ctx.fill();
+            });
+            
+            trees.forEach(t => {
+                ctx.save(); ctx.translate(t.x, t.y);
+                if (t.type === 'deciduous') {
+                    ctx.fillStyle = `rgba(46, 139, 87, ${t.shade})`; ctx.beginPath(); ctx.arc(0, -t.size/1.5, t.size/2, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(t.size/4, -t.size/2, t.size/2.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#3e2723'; ctx.fillRect(-12, 0, 24, 40);
+                } else {
+                    ctx.fillStyle = isNight ? '#001a00' : `rgba(27, 61, 27, ${t.shade})`;
+                    for(let i=0; i<3; i++) { ctx.beginPath(); ctx.moveTo(0, -t.size + i*40); ctx.lineTo(-t.size/2 + i*15, t.size/3 + i*15); ctx.lineTo(t.size/2 - i*15, t.size/3 + i*15); ctx.fill(); }
+                    ctx.fillStyle = '#2d1e1e'; ctx.fillRect(-10, t.size/3, 20, 30);
+                }
+                ctx.restore();
+            });
+
+            if (isNight) drawHeadlights(player.x, player.y, player.angle);
+            traffic.forEach(car => { if (isNight) drawHeadlights(car.x, car.y, car.angle); drawCar(car.x, car.y, car.angle, car.color, car.width, car.length); });
+            
+            drawCar(player.x, player.y, player.angle, player.color, 60, 115, true);
+            ctx.restore();
+
+            // Виньетка
+            const shadowGrad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.width/4, canvas.width/2, canvas.height/2, canvas.width);
+            shadowGrad.addColorStop(0, 'rgba(0,0,0,0)'); shadowGrad.addColorStop(1, isNight ? 'rgba(0,0,0,0.95)' : 'rgba(0,0,0,0.3)');
+            ctx.fillStyle = shadowGrad; ctx.fillRect(0,0,canvas.width, canvas.height);
+        }
+
+        function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+
+        window.addEventListener('resize', resize);
+        resize(); setupControls(); gameLoop();
+    </script>
+</body>
+</html>
